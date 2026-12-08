@@ -212,46 +212,69 @@ class OpenAIProvider(
 
         val key = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
 
-        val requestBody = json.encodeToString(
+        // 标准(OpenAI 规范)尺寸
+        val standardSize = when (params.aspectRatio) {
+            ImageAspectRatio.SQUARE -> "1024x1024"
+            ImageAspectRatio.LANDSCAPE -> "1536x1024"
+            ImageAspectRatio.PORTRAIT -> "1024x1536"
+        }
+        // 兼容尺寸：硅基流动等服务只接受特定尺寸，且键名为 image_size
+        val compatSize = when (params.aspectRatio) {
+            ImageAspectRatio.SQUARE -> "1024x1024"
+            ImageAspectRatio.LANDSCAPE -> "1216x832"
+            ImageAspectRatio.PORTRAIT -> "832x1216"
+        }
+
+        fun buildBody(size: String): String = json.encodeToString(
             buildJsonObject {
                 put("model", params.model.modelId)
                 put("prompt", params.prompt)
                 put("n", params.numOfImages)
-                put(
-                    "size", when (params.aspectRatio) {
-                        ImageAspectRatio.SQUARE -> "1024x1024"
-                        ImageAspectRatio.LANDSCAPE -> "1536x1024"
-                        ImageAspectRatio.PORTRAIT -> "1024x1536"
-                    }
-                )
+                put("size", size)
                 put("response_format", "b64_json")
             }
         )
 
-        val request = Request.Builder()
+        fun buildCall(body: String): Request = Request.Builder()
             .url("${providerSetting.baseUrl}/images/generations")
             .headers(params.customHeaders.toHeaders())
             .addHeader("Authorization", "Bearer $key")
             .addHeader("Content-Type", "application/json")
-            .post(requestBody.toRequestBody("application/json".toMediaType()))
+            .post(body.toRequestBody("application/json".toMediaType()))
             .build()
 
-        val response = client.newCall(request).await()
-        if (!response.isSuccessful) {
-            error("Failed to generate image: ${response.code} ${response.body?.string()}")
+        var response = client.newCall(buildCall(buildBody(standardSize))).await()
+        var bodyStr = response.body?.string() ?: ""
+
+        // 某些 OpenAI 兼容服务(如硅基流动)会校验尺寸白名单，
+        // 若返回 400 且提及 image_size，则换用兼容尺寸重试一次
+        if (!response.isSuccessful && (response.code == 400 || response.code == 422) &&
+            bodyStr.contains("image_size")
+        ) {
+            response = client.newCall(buildCall(buildBody(compatSize))).await()
+            bodyStr = response.body?.string() ?: ""
         }
 
-        val bodyStr = response.body?.string() ?: ""
-        val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
-        val data = bodyJson["data"]?.jsonArray ?: error("No data in response")
+        if (!response.isSuccessful) {
+            error("Failed to generate image: ${response.code} $bodyStr")
+        }
 
-        val items = data.map { imageJson ->
-            val imageObj = imageJson.jsonObject
-            val b64Json = imageObj["b64_json"]?.jsonPrimitive?.contentOrNull
-                ?: imageObj["url"]?.jsonPrimitive?.contentOrNull?.let { url ->
+        val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
+        // OpenAI 返回 data[]，硅基流动等返回 images[]，两种都兼容
+        val images = bodyJson["data"]?.jsonArray
+            ?: bodyJson["images"]?.jsonArray
+            ?: error("No data in response: $bodyStr")
+
+        val items = images.map { imageJson ->
+            val imageObj = imageJson as? kotlinx.serialization.json.JsonObject
+            val b64Json = imageObj?.get("b64_json")?.jsonPrimitive?.contentOrNull
+                ?: imageObj?.get("url")?.jsonPrimitive?.contentOrNull?.let { url ->
                     downloadImageToBase64(url)
                 }
-                ?: error("No b64_json or url in response")
+                ?: (imageJson as? JsonPrimitive)?.contentOrNull?.let { raw ->
+                    if (raw.startsWith("http")) downloadImageToBase64(raw) else raw
+                }
+                ?: error("No b64_json or url in response: $bodyStr")
 
             ImageGenerationItem(
                 data = b64Json,
