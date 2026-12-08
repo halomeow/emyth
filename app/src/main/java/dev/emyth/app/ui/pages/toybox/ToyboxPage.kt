@@ -218,6 +218,7 @@ fun ToyboxPage() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ToyEntry(
     title: String,
