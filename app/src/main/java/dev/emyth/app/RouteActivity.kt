@@ -900,7 +900,12 @@ entry<Screen.Extensions> {
                                 MiniAppPage(
                                     url = key.url,
                                     title = key.title,
+                                    localPath = key.localPath,
                                 )
+                            }
+
+                            entry<Screen.Toybox> {
+                                dev.emyth.app.ui.pages.toybox.ToyboxPage()
                             }
 
                             entry<Screen.Legal> { key ->
@@ -1188,10 +1193,13 @@ sealed interface Screen : NavKey {
     data object MiniAppManager : Screen
 
     @Serializable
+    data object Toybox : Screen
+
+    @Serializable
     data class MiniAppEdit(val id: String?) : Screen
 
     @Serializable
-    data class MiniApp(val url: String, val title: String?) : Screen
+    data class MiniApp(val url: String, val title: String?, val localPath: String? = null) : Screen
 
     @Serializable
     data class Legal(val titleRes: Int, val contentRes: Int) : Screen

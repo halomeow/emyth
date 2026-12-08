@@ -39,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -81,6 +82,7 @@ import dev.emyth.app.data.datastore.Settings
 import dev.emyth.app.data.model.Assistant
 import dev.emyth.app.data.model.AssistantAffectScope
 import dev.emyth.app.data.model.AssistantRegex
+import dev.emyth.app.data.model.BuiltinRegexPacks
 import dev.emyth.app.data.model.Conversation
 import dev.emyth.app.data.model.toMessageNode
 import dev.emyth.app.ui.components.message.ChatMessage
@@ -496,19 +498,40 @@ private fun AssistantPromptContent(
                         index = index
                     )
                 }
-                Button(
-                    onClick = {
-                        onUpdate(
-                            assistant.copy(
-                                regexes = assistant.regexes + AssistantRegex(
-                                    id = Uuid.random()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val existingNames = assistant.regexes.map { it.name }.toSet()
+                            val pack = BuiltinRegexPacks.AI_TASTE_CLEANSE.filter { it.name !in existingNames }
+                            if (pack.isNotEmpty()) {
+                                onUpdate(
+                                    assistant.copy(
+                                        regexes = assistant.regexes + pack
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("AI味净化包", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Button(
+                        onClick = {
+                            onUpdate(
+                                assistant.copy(
+                                    regexes = assistant.regexes + AssistantRegex(
+                                        id = Uuid.random()
+                                    )
                                 )
                             )
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(HugeIcons.Add01, null)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(HugeIcons.Add01, null)
+                    }
                 }
             }
         }

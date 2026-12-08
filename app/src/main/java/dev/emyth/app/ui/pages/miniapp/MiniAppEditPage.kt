@@ -65,7 +65,7 @@ fun MiniAppEditPage(
     var showDeleteDialog by remember { mutableStateOf(false) }
 
     val isEditing = existing != null
-    val canSave = name.isNotBlank() && url.isNotBlank()
+    val canSave = name.isNotBlank() && (url.isNotBlank() || existing?.localPath != null)
 
     Scaffold(
         topBar = {
@@ -153,6 +153,7 @@ fun MiniAppEditPage(
                         url = url.trim(),
                         icon = icon.trim(),
                         description = description.trim(),
+                        localPath = existing?.localPath,
                     )
                     if (existing == null) {
                         vm.add(miniApp)

@@ -6,6 +6,8 @@
 
 package dev.emyth.app.ui.pages.miniapp
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -36,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +49,7 @@ import me.rerere.hugeicons.stroke.AppStore
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Edit01
 import me.rerere.hugeicons.stroke.MoreVertical
+import me.rerere.hugeicons.stroke.Puzzle
 import me.rerere.hugeicons.stroke.Rocket01
 import dev.emyth.app.Screen
 import dev.emyth.app.data.model.MiniApp
@@ -59,6 +64,14 @@ fun MiniAppManagerPage(vm: MiniAppViewModel = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val context = LocalContext.current
+    val zipPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            vm.importLocal(context, uri)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -70,12 +83,31 @@ fun MiniAppManagerPage(vm: MiniAppViewModel = koinViewModel()) {
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    navController.navigate(Screen.MiniAppEdit(id = null))
-                }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(HugeIcons.Add01, contentDescription = null)
+                SmallFloatingActionButton(
+                    onClick = {
+                        zipPicker.launch(
+                            arrayOf(
+                                "application/zip",
+                                "application/x-zip-compressed",
+                                "application/octet-stream",
+                                "*/*"
+                            )
+                        )
+                    }
+                ) {
+                    Icon(HugeIcons.Puzzle, contentDescription = "导入本地小应用")
+                }
+                FloatingActionButton(
+                    onClick = {
+                        navController.navigate(Screen.MiniAppEdit(id = null))
+                    }
+                ) {
+                    Icon(HugeIcons.Add01, contentDescription = null)
+                }
             }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -123,6 +155,7 @@ fun MiniAppManagerPage(vm: MiniAppViewModel = koinViewModel()) {
                             Screen.MiniApp(
                                 url = miniApp.url,
                                 title = miniApp.name,
+                                localPath = miniApp.localPath,
                             )
                         )
                     },

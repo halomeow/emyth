@@ -10,6 +10,9 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
@@ -212,26 +215,15 @@ class OpenAIProvider(
 
         val key = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
 
-        // 标准(OpenAI 规范)尺寸
-        val standardSize = when (params.aspectRatio) {
-            ImageAspectRatio.SQUARE -> "1024x1024"
-            ImageAspectRatio.LANDSCAPE -> "1536x1024"
-            ImageAspectRatio.PORTRAIT -> "1024x1536"
-        }
-        // 兼容尺寸：硅基流动等服务只接受特定尺寸，且键名为 image_size
-        val compatSize = when (params.aspectRatio) {
-            ImageAspectRatio.SQUARE -> "1024x1024"
-            ImageAspectRatio.LANDSCAPE -> "1216x832"
-            ImageAspectRatio.PORTRAIT -> "832x1216"
-        }
-
-        fun buildBody(size: String): String = json.encodeToString(
+        fun buildBody(size: String, includeResponseFormat: Boolean): String = json.encodeToString(
             buildJsonObject {
                 put("model", params.model.modelId)
                 put("prompt", params.prompt)
                 put("n", params.numOfImages)
                 put("size", size)
-                put("response_format", "b64_json")
+                if (includeResponseFormat) {
+                    put("response_format", "b64_json")
+                }
             }
         )
 
@@ -243,46 +235,37 @@ class OpenAIProvider(
             .post(body.toRequestBody("application/json".toMediaType()))
             .build()
 
-        var response = client.newCall(buildCall(buildBody(standardSize))).await()
-        var bodyStr = response.body?.string() ?: ""
+        // 标准尺寸优先，被拒就沿候选链降级；兼容各家(硅基流动/中转站/自建)的尺寸白名单
+        // 部分服务不认 response_format，报错后去掉该参数重走一遍
+        val sizes = imageSizesFor(params.aspectRatio)
+        var lastError = ""
+        var bodyStr: String? = null
 
-        // 某些 OpenAI 兼容服务(如硅基流动)会校验尺寸白名单，
-        // 若返回 400 且提及 image_size，则换用兼容尺寸重试一次
-        if (!response.isSuccessful && (response.code == 400 || response.code == 422) &&
-            bodyStr.contains("image_size")
-        ) {
-            response = client.newCall(buildCall(buildBody(compatSize))).await()
-            bodyStr = response.body?.string() ?: ""
-        }
-
-        if (!response.isSuccessful) {
-            error("Failed to generate image: ${response.code} $bodyStr")
-        }
-
-        val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
-        // OpenAI 返回 data[]，硅基流动等返回 images[]，两种都兼容
-        val images = bodyJson["data"]?.jsonArray
-            ?: bodyJson["images"]?.jsonArray
-            ?: error("No data in response: $bodyStr")
-
-        val items = images.map { imageJson ->
-            val imageObj = imageJson as? kotlinx.serialization.json.JsonObject
-            val b64Json = imageObj?.get("b64_json")?.jsonPrimitive?.contentOrNull
-                ?: imageObj?.get("url")?.jsonPrimitive?.contentOrNull?.let { url ->
-                    downloadImageToBase64(url)
+        attempt@ for (includeFmt in listOf(true, false)) {
+            for (size in sizes) {
+                val response = client.newCall(buildCall(buildBody(size, includeFmt))).await()
+                val body = response.body?.string() ?: ""
+                if (response.isSuccessful) {
+                    bodyStr = body
+                    break@attempt
                 }
-                ?: (imageJson as? JsonPrimitive)?.contentOrNull?.let { raw ->
-                    if (raw.startsWith("http")) downloadImageToBase64(raw) else raw
+                lastError = "HTTP ${response.code} $body"
+                val hint = body.lowercase()
+                val formatIssue = hint.contains("response_format") || hint.contains("b64_json")
+                if (formatIssue && includeFmt) {
+                    continue@attempt
                 }
-                ?: error("No b64_json or url in response: $bodyStr")
-
-            ImageGenerationItem(
-                data = b64Json,
-                mimeType = "image/png"
-            )
+                val sizeIssue = response.code == 400 || response.code == 422 ||
+                    hint.contains("size") || hint.contains("dimension") ||
+                    hint.contains("像素") || hint.contains("尺寸")
+                if (!sizeIssue) {
+                    error("Failed to generate image: HTTP ${response.code} $body")
+                }
+            }
         }
 
-        ImageGenerationResult(items = items)
+        val finalBody = bodyStr ?: error("Failed to generate image: $lastError")
+        ImageGenerationResult(items = parseImageResponse(finalBody))
     }
 
     override suspend fun editImage(
@@ -297,75 +280,151 @@ class OpenAIProvider(
         }
 
         val key = keyRoulette.next(providerSetting.apiKey, providerSetting.id.toString())
-        val bodyBuilder = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart("model", params.model.modelId)
-            .addFormDataPart("prompt", params.prompt)
-            .addFormDataPart("n", params.numOfImages.toString())
-            .addFormDataPart(
-                "size", when (params.aspectRatio) {
-                    ImageAspectRatio.SQUARE -> "1024x1024"
-                    ImageAspectRatio.LANDSCAPE -> "1536x1024"
-                    ImageAspectRatio.PORTRAIT -> "1024x1536"
-                }
-            )
-
         val imageFieldName = if (params.images.size == 1) "image" else "image[]"
-        params.images.forEach { path ->
-            val imageFile = File(path)
-            require(imageFile.exists()) {
-                "Image file does not exist: $path"
-            }
-            require(imageFile.extension.lowercase() in SUPPORTED_EDIT_IMAGE_EXTENSIONS) {
-                "Unsupported image file type for OpenAI edit: ${imageFile.extension}"
-            }
-            bodyBuilder.addFormDataPart(
-                imageFieldName,
-                imageFile.name,
-                imageFile.asRequestBody(imageFile.imageMediaType().toMediaType())
-            )
-        }
 
-        val request = Request.Builder()
-            .url("${providerSetting.baseUrl}/images/edits")
-            .headers(params.customHeaders.toHeaders())
-            .addHeader("Authorization", "Bearer $key")
-            .post(bodyBuilder.build())
-            .build()
-
-        val response = client.newCall(request).await()
-        if (!response.isSuccessful) {
-            error("Failed to edit image: ${response.code} ${response.body?.string()}")
-        }
-
-        val bodyStr = response.body?.string() ?: ""
-        val bodyJson = json.parseToJsonElement(bodyStr).jsonObject
-        val data = bodyJson["data"]?.jsonArray ?: error("No data in response")
-
-        val items = data.map { imageJson ->
-            val imageObj = imageJson.jsonObject
-            val b64Json = imageObj["b64_json"]?.jsonPrimitive?.contentOrNull
-                ?: imageObj["url"]?.jsonPrimitive?.contentOrNull?.let { url ->
-                    downloadImageToBase64(url)
+        fun buildRequest(size: String): Request {
+            val bodyBuilder = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("model", params.model.modelId)
+                .addFormDataPart("prompt", params.prompt)
+                .addFormDataPart("n", params.numOfImages.toString())
+                .addFormDataPart("size", size)
+            params.images.forEach { path ->
+                val imageFile = File(path)
+                require(imageFile.exists()) {
+                    "Image file does not exist: $path"
                 }
-                ?: error("No b64_json or url in response")
-
-            ImageGenerationItem(
-                data = b64Json,
-                mimeType = "image/png"
-            )
+                require(imageFile.extension.lowercase() in SUPPORTED_EDIT_IMAGE_EXTENSIONS) {
+                    "Unsupported image file type for OpenAI edit: ${imageFile.extension}"
+                }
+                bodyBuilder.addFormDataPart(
+                    imageFieldName,
+                    imageFile.name,
+                    imageFile.asRequestBody(imageFile.imageMediaType().toMediaType())
+                )
+            }
+            return Request.Builder()
+                .url("${providerSetting.baseUrl}/images/edits")
+                .headers(params.customHeaders.toHeaders())
+                .addHeader("Authorization", "Bearer $key")
+                .post(bodyBuilder.build())
+                .build()
         }
 
-        ImageGenerationResult(items = items)
+        // 与生成共用同一条尺寸候选链：不认这个尺寸就换下一个
+        var lastError = ""
+        var bodyStr: String? = null
+        for (size in imageSizesFor(params.aspectRatio)) {
+            val response = client.newCall(buildRequest(size)).await()
+            val body = response.body?.string() ?: ""
+            if (response.isSuccessful) {
+                bodyStr = body
+                break
+            }
+            lastError = "HTTP ${response.code} $body"
+            val hint = body.lowercase()
+            val sizeIssue = response.code == 400 || response.code == 422 ||
+                hint.contains("size") || hint.contains("dimension") ||
+                hint.contains("像素") || hint.contains("尺寸")
+            if (!sizeIssue) {
+                error("Failed to edit image: HTTP ${response.code} $body")
+            }
+        }
+
+        val finalBody = bodyStr ?: error("Failed to edit image: $lastError")
+        ImageGenerationResult(items = parseImageResponse(finalBody))
     }
 
-    private suspend fun downloadImageToBase64(url: String): String {
+    /**
+     * 各家生图接口返回结构不一，这里全部兼容：
+     * OpenAI:    {"data":[{"b64_json":...} 或 {"url":...}]}
+     * 硅基/中转: {"images":[{"url":...}]} / {"data":[{"url":...}]}
+     * 其他变体:  {"output":[...]} / {"results":[...]} / 顶层就是数组
+     * 元素字段名还有 b64 / base64 / image / image_base64 等写法，
+     * 值可能是裸 base64、data URI 或 http 链接。
+     */
+    private suspend fun parseImageResponse(bodyStr: String): List<ImageGenerationItem> {
+        val root = try {
+            json.parseToJsonElement(bodyStr)
+        } catch (e: Exception) {
+            error("Invalid JSON in image response: ${bodyStr.take(500)}")
+        }
+        val array: JsonArray = when (root) {
+            is JsonArray -> root
+            is JsonObject -> root["data"] as? JsonArray
+                ?: root["images"] as? JsonArray
+                ?: root["output"] as? JsonArray
+                ?: root["results"] as? JsonArray
+                ?: error("No image array (data/images/output/results) in response: ${bodyStr.take(500)}")
+            else -> error("Unexpected image response: ${bodyStr.take(500)}")
+        }
+        if (array.isEmpty()) {
+            error("Empty image array in response: ${bodyStr.take(500)}")
+        }
+        val items = array.mapNotNull { element -> imageItemOf(element) }
+        if (items.isEmpty()) {
+            error("No usable image in response: ${bodyStr.take(500)}")
+        }
+        return items
+    }
+
+    private suspend fun imageItemOf(element: JsonElement): ImageGenerationItem? {
+        val raw = when (element) {
+            is JsonObject -> {
+                val base64Keys = listOf("b64_json", "b64", "base64", "image_base64", "image")
+                base64Keys.firstNotNullOfOrNull { key ->
+                    (element[key] as? JsonPrimitive)?.contentOrNull
+                } ?: (element["url"] as? JsonPrimitive)?.contentOrNull
+            }
+            is JsonPrimitive -> element.contentOrNull
+            else -> null
+        } ?: return null
+        val (data, mime) = resolveImagePayload(raw)
+        return ImageGenerationItem(data = data, mimeType = mime)
+    }
+
+    private suspend fun resolveImagePayload(raw: String): Pair<String, String> {
+        val value = raw.trim()
+        // data URI: data:image/png;base64,xxxx
+        if (value.startsWith("data:", ignoreCase = true)) {
+            val comma = value.indexOf(',')
+            if (comma in 1 until value.length - 1) {
+                val meta = value.substring(5, comma)
+                val mime = meta.substringBefore(';').ifBlank { "image/png" }
+                return value.substring(comma + 1) to mime
+            }
+        }
+        if (value.startsWith("http", ignoreCase = true)) {
+            return downloadImageToBase64(value)
+        }
+        return value to "image/png"
+    }
+
+    private suspend fun downloadImageToBase64(url: String): Pair<String, String> {
         val request = Request.Builder().url(url).build()
         val response = client.newCall(request).await()
         if (!response.isSuccessful) {
             error("Failed to download image: ${response.code}")
         }
-        return Base64.getEncoder().encodeToString(response.body?.bytes() ?: ByteArray(0))
+        val bytes = response.body?.bytes() ?: ByteArray(0)
+        return Base64.getEncoder().encodeToString(bytes) to sniffImageMime(bytes)
+    }
+
+    private fun sniffImageMime(bytes: ByteArray): String = when {
+        bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg"
+        bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() -> "image/png"
+        bytes.size > 12 && bytes[0] == 'R'.code.toByte() && bytes[8] == 'W'.code.toByte() -> "image/webp"
+        else -> "image/png"
+    }
+
+    private fun imageSizesFor(ratio: ImageAspectRatio): List<String> = when (ratio) {
+        ImageAspectRatio.LANDSCAPE -> listOf(
+            "1536x1024", "1792x1024", "1344x768", "1216x832", "1024x768"
+        )
+        ImageAspectRatio.PORTRAIT -> listOf(
+            "1024x1536", "1024x1792", "768x1344", "832x1216", "768x1024"
+        )
+        ImageAspectRatio.SQUARE -> listOf("1024x1024", "768x768", "512x512")
     }
 
     private fun File.imageMediaType(): String = when (extension.lowercase()) {

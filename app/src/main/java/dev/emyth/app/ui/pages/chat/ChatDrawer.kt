@@ -80,6 +80,7 @@ import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Rocket01
 import me.rerere.hugeicons.stroke.Search01
 import me.rerere.hugeicons.stroke.Settings03
+import me.rerere.hugeicons.stroke.Puzzle
 import me.rerere.hugeicons.stroke.Sparkles
 import me.rerere.hugeicons.stroke.TransactionHistory
 import me.rerere.hugeicons.stroke.Zap
@@ -446,6 +447,18 @@ fun ChatDrawerContent(
                 )
 
                 Spacer(Modifier.weight(1f))
+
+                DrawerAction(
+                    icon = {
+                        Icon(HugeIcons.Puzzle, "玩具箱")
+                    },
+                    label = {
+                        Text("玩具箱")
+                    },
+                    onClick = {
+                        navController.navigate(Screen.Toybox)
+                    },
+                )
 
                 DrawerAction(
                     icon = {

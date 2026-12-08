@@ -64,6 +64,7 @@ private val json = Json { ignoreUnknownKeys = true }
 fun MiniAppPage(
     url: String,
     title: String?,
+    localPath: String? = null,
 ) {
     val context = LocalContext.current
     val navController = LocalNavController.current
@@ -176,15 +177,26 @@ fun MiniAppPage(
                             settings.apply {
                                 @SuppressLint("SetJavaScriptEnabled")
                                 javaScriptEnabled = true
+                                // 允许网页自动播放音频（音乐房等 mini app 无需用户再点一次）
+                                mediaPlaybackRequiresUserGesture = false
                                 domStorageEnabled = true
                                 databaseEnabled = true
                                 allowContentAccess = true
                                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                                 cacheMode = WebSettings.LOAD_DEFAULT
                             }
+                            if (!localPath.isNullOrBlank()) {
+                                settings.allowFileAccess = true
+                                settings.allowFileAccessFromFileURLs = true
+                                settings.allowUniversalAccessFromFileURLs = true
+                            }
                             webViewClient = miniAppWebViewClient
                             webChromeClient = WebChromeClient()
-                            loadUrl(url)
+                            if (!localPath.isNullOrBlank()) {
+                                loadUrl(localPath)
+                            } else {
+                                loadUrl(url)
+                            }
                             webViewRef.value = this
                         }
                     },

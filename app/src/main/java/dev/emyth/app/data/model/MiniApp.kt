@@ -27,6 +27,7 @@ data class MiniApp(
     val icon: String = "",
     val description: String = "",
     val order: Int = 0,
+    val localPath: String? = null,
 ) {
     companion object
 }
