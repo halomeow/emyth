@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import dev.emyth.app.Screen
+import dev.emyth.app.utils.plus
 import dev.emyth.app.ui.components.nav.BackButton
 import dev.emyth.app.ui.context.LocalNavController
 import dev.emyth.app.ui.theme.CustomColors
