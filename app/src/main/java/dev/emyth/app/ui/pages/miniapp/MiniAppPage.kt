@@ -13,6 +13,7 @@ import android.net.Uri
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -351,7 +352,7 @@ private class MiniAppWebViewClient(
         request: WebResourceRequest?,
         error: WebResourceError?,
     ) {
-        super.onReceivedError(request, error)
+        super.onReceivedError(view, request, error)
         if (request?.isForMainFrame == true) {
             onLoadingChange(false)
             val desc = (error?.description?.toString() ?: "未知错误")
