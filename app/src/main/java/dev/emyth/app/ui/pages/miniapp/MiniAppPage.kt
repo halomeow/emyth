@@ -85,7 +85,7 @@ fun MiniAppPage(
     var alertMessage by remember { mutableStateOf<String?>(null) }
 
     val bridgeScript = remember(colorScheme, isDarkMode) {
-        buildTelegramBridgeScript(colorScheme, isDarkMode)
+        buildTelegramBridgeScript(colorScheme, isDarkMode) + MINIAPP_ERROR_DIAG_SCRIPT
     }
 
     val miniAppWebViewClient = remember {
@@ -346,6 +346,21 @@ private class MiniAppWebViewClient(
         view?.evaluateJavascript(bridgeScript, null)
     }
 
+    override fun onReceivedError(
+        view: WebView?,
+        request: WebResourceRequest?,
+        error: WebResourceError?,
+    ) {
+        super.onReceivedError(request, error)
+        if (request?.isForMainFrame == true) {
+            onLoadingChange(false)
+            val desc = (error?.description?.toString() ?: "未知错误")
+                .replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", "")
+            val js = "(function(){var d=document.body;if(!d)return;d.innerHTML='<div style=\"position:fixed;inset:0;background:#0a0a0a;color:#ffa6d2;font:700 14px sans-serif;padding:26px;z-index:2147483647;line-height:1.8\">⚠️ 小应用页面加载失败<br/><span style=\"color:#d0c0ca;font-weight:400;font-size:12px\">错误码 ${error?.errorCode}：$desc<br/><br/>👉 截图发给小小宇</span></div>';})();"
+            view?.evaluateJavascript(js, null)
+        }
+    }
+
     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
         val url = request?.url?.toString() ?: return false
         if (url.startsWith("bridge://")) {
@@ -504,6 +519,37 @@ private fun parseHapticStyle(style: String): Int {
         else -> HapticFeedbackConstants.LONG_PRESS
     }
 }
+
+/**
+ * 小应用错误诊断脚本：捕获 JS 运行错误；若开屏遮罩卡住超过 6 秒且存在错误，
+ * 在页面上直接浮出错误详情（供用户截图反馈）。
+ */
+private val MINIAPP_ERROR_DIAG_SCRIPT = """
+(function(){
+  try {
+    window.__minierrs = [];
+    window.addEventListener('error', function(e){
+      window.__minierrs.push((e.message || 'unknown') + ' @' + (e.filename || '?') + ':' + (e.lineno || 0));
+    });
+    window.addEventListener('unhandledrejection', function(e){
+      var r = e && e.reason;
+      window.__minierrs.push('promise: ' + ((r && (r.message || r)) || 'unknown'));
+    });
+    setTimeout(function(){
+      try {
+        var s = document.getElementById('splash');
+        var stuck = s && !s.classList.contains('splash-out');
+        if (stuck && window.__minierrs.length > 0) {
+          var d = document.createElement('div');
+          d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;background:rgba(15,0,8,0.96);color:#ffa6d2;font:600 11px monospace;padding:10px;border:1px solid #ffa6d2;border-radius:8px;z-index:2147483647;white-space:pre-wrap;max-height:40%;overflow-y:auto;';
+          d.textContent = 'JS 运行错误（截图发小宇）:\n' + window.__minierrs.slice(0,4).join('\n');
+          (document.body || document.documentElement).appendChild(d);
+        }
+      } catch(e){}
+    }, 6000);
+  } catch(e){}
+})();
+""".trimIndent()
 
 private fun buildTelegramBridgeScript(
     colorScheme: androidx.compose.material3.ColorScheme,
