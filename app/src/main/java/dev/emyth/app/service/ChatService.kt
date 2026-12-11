@@ -1500,7 +1500,7 @@ addAll(localTools.getTools(assistant.localTools, dev.emyth.app.data.ai.tools.Too
             val merged = compressedSummaries.joinToString("\n\n") { "— 压缩摘要 —\n$it" }
             val ok = memoryBankService.rememberEntry(
                 detail = merged,
-                assistantId = assistantId,
+                assistantId = assistantId.toString(),
                 sourceType = "compress_summary",
                 conversationId = conversationId.toString(),
             )

@@ -467,7 +467,9 @@ class SettingsStore(
             preferences[THEME_ID] = settings.themeId
             preferences[CUSTOM_THEMES] = JsonInstant.encodeToString(settings.customThemes)
             preferences[THEME_PACKS] = JsonInstant.encodeToString(settings.themePacks)
-            preferences[THEME_PACK_ID] = settings.themePackId
+            settings.themePackId?.let {
+                preferences[THEME_PACK_ID] = it
+            } ?: preferences.remove(THEME_PACK_ID)
             preferences[WORKSHOP_PACKS] = JsonInstant.encodeToString(settings.workshopPromptPacks)
             preferences[DEVELOPER_MODE] = settings.developerMode
             preferences[DISPLAY_SETTING] = JsonInstant.encodeToString(settings.displaySetting)

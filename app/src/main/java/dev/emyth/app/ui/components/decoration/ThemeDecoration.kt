@@ -191,8 +191,8 @@ fun DecorationScallop(
                 lineTo(x, band)
                 arcTo(
                     rect = Rect(center = Offset(x - radius, band), radius = radius),
-                    startAngle = 0f,
-                    sweepAngle = 180f,
+                    startAngleDegrees = 0f,
+                    sweepAngleDegrees = 180f,
                     forceMoveTo = false,
                 )
                 x -= radius * 2f

@@ -14,7 +14,7 @@ import dev.emyth.app.utils.JsonInstant
 import kotlinx.coroutines.flow.first
 
 /**
- * 内置主题包：从 assets/themes/*.json 读取并播种进 settings.themePacks。
+ * 内置主题包：从 assets/themes 下的 json 读取并播种进 settings.themePacks。
  *
  * 播种幂等：同 id 已存在就跳过，不会覆盖用户改过的同 id 包，也不会重复堆叠。
  * 解析失败只打日志，不阻塞启动。
