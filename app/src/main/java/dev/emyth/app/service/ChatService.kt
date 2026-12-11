@@ -1414,7 +1414,8 @@ addAll(localTools.getTools(assistant.localTools, dev.emyth.app.data.ai.tools.Too
         conversation: Conversation,
         additionalPrompt: String,
         targetTokens: Int,
-        keepRecentMessages: Int = 32
+        keepRecentMessages: Int = 32,
+        saveToMemory: Boolean = true,
     ): Result<Unit> = runCatching {
         val settings = settingsStore.settingsFlow.first()
         val model = settings.findModelById(settings.compressModelId)
@@ -1493,6 +1494,18 @@ addAll(localTools.getTools(assistant.localTools, dev.emyth.app.data.ai.tools.Too
         )
 
         saveConversation(conversationId, newConversation)
+
+        if (saveToMemory && compressedSummaries.isNotEmpty()) {
+            val assistantId = conversation.assistantId
+            val merged = compressedSummaries.joinToString("\n\n") { "— 压缩摘要 —\n$it" }
+            val ok = memoryBankService.rememberEntry(
+                detail = merged,
+                assistantId = assistantId,
+                sourceType = "compress_summary",
+                conversationId = conversationId.toString(),
+            )
+            if (ok == null) Log.w(TAG, "compressConversation: saveToMemory failed, conversationId=$conversationId")
+        }
     }
 
     // ---- 通知 ----

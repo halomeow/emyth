@@ -42,6 +42,7 @@ import dev.emyth.app.data.db.migrations.Migration_21_22
 import dev.emyth.app.data.db.migrations.Migration_23_24
 import dev.emyth.app.data.db.migrations.Migration_24_25
 import dev.emyth.app.data.db.migrations.Migration_25_26
+import dev.emyth.app.data.db.migrations.Migration_29_30
 import dev.emyth.app.data.ai.mcp.McpManager
 import dev.emyth.app.data.service.MemoryBankService
 import dev.emyth.app.data.sync.webdav.WebDavSync
@@ -67,7 +68,7 @@ val dataSourceModule = module {
         val context: Context = get()
         Room.databaseBuilder(context, AppDatabase::class.java, "rikka_hub")
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addMigrations(Migration_6_7, Migration_11_12, Migration_13_14, Migration_14_15, Migration_15_16, Migration_19_20, Migration_20_21, Migration_21_22, Migration_23_24, Migration_24_25, Migration_25_26)
+            .addMigrations(Migration_6_7, Migration_11_12, Migration_13_14, Migration_14_15, Migration_15_16, Migration_19_20, Migration_20_21, Migration_21_22, Migration_23_24, Migration_24_25, Migration_25_26, Migration_29_30)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     val dictDir = SimpleDictManager.extractDict(context)
@@ -158,6 +159,14 @@ val dataSourceModule = module {
     }
 
     single {
+        get<AppDatabase>().memoryEntryDao()
+    }
+
+    single {
+        get<AppDatabase>().workshopDao()
+    }
+
+    single {
         get<AppDatabase>().workspaceDao()
     }
 
@@ -174,6 +183,7 @@ val dataSourceModule = module {
     single {
         MemoryBankService(
             memoryBankDAO = get(),
+            memoryEntryDAO = get(),
             okHttpClient = get(),
             context = get()
         )

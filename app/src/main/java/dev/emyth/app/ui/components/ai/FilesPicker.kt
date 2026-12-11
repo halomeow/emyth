@@ -205,8 +205,8 @@ internal fun FilesPicker(
         CompressContextDialog(onDismiss = {
             onShowCompressDialogChange(false)
             onDismiss()
-        }, onConfirm = { additionalPrompt, targetTokens, keepRecentMessages ->
-            onCompressContext(additionalPrompt, targetTokens, keepRecentMessages)
+        }, onConfirm = { additionalPrompt, targetTokens, keepRecentMessages, saveToMemory ->
+            onCompressContext(additionalPrompt, targetTokens, keepRecentMessages, saveToMemory)
         })
     }
 }

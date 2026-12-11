@@ -908,6 +908,10 @@ entry<Screen.Extensions> {
                                 dev.emyth.app.ui.pages.toybox.ToyboxPage()
                             }
 
+                            entry<Screen.Workshop> {
+                                dev.emyth.app.ui.pages.workshop.WorkshopPage()
+                            }
+
                             entry<Screen.Legal> { key ->
                                 LegalPage(
                                     titleRes = key.titleRes,
@@ -1194,6 +1198,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object Toybox : Screen
+
+    @Serializable
+    data object Workshop : Screen
 
     @Serializable
     data class MiniAppEdit(val id: String?) : Screen

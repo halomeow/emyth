@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "builtin-emyth-moyu",
+  "name": "墨玉",
+  "author": "Emyth",
+  "extends": null,
+  "primary": 4281298792,
+  "secondary": 4283337855,
+  "tertiary": 4290945371,
+  "tokens": {
+    "chatQuote": 858746728,
+    "drawerItemSelected": 858746728,
+    "codeKeyword": 4287523784,
+    "codeString": 4282355563,
+    "codeNumber": 4290012703,
+    "codeComment": 4286352005,
+    "codeFunction": 4281106360
+  },
+  "appearance": {},
+  "isBuiltin": true
+}

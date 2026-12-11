@@ -190,14 +190,15 @@ class ChatVM(
         }
     }
 
-    fun handleCompressContext(additionalPrompt: String, targetTokens: Int, keepRecentMessages: Int): Job {
+    fun handleCompressContext(additionalPrompt: String, targetTokens: Int, keepRecentMessages: Int, saveToMemory: Boolean = true): Job {
         return viewModelScope.launch {
             chatService.compressConversation(
                 _conversationId,
                 conversation.value,
                 additionalPrompt,
                 targetTokens,
-                keepRecentMessages
+                keepRecentMessages,
+                saveToMemory,
             ).onFailure {
                 chatService.addError(it, title = context.getString(R.string.error_title_compress_conversation))
             }

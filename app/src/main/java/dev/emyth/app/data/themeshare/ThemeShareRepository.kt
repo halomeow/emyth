@@ -17,7 +17,9 @@ object ThemeShareRepository {
         val settings = store.settingsFlow.first()
         val ds = settings.displaySetting
         val assistant = settings.getCurrentAssistant()
+        val pack = settings.themePackId?.let { id -> settings.themePacks.firstOrNull { it.id == id } }
         return ThemeShareData(
+            version = if (pack != null) 2 else 1,
             themeId = settings.themeId,
             userBubbleColor = ds.userBubbleColor,
             assistantBubbleColor = ds.assistantBubbleColor,
@@ -36,6 +38,7 @@ object ThemeShareRepository {
             primaryColor = ds.primaryColor,
             inputFieldColor = ds.inputFieldColor,
             wallpaperBase64 = assistant.background?.let { ThemeShareCodec.fileToBase64(it) },
+            pack = pack,
         )
     }
 
@@ -43,10 +46,18 @@ object ThemeShareRepository {
         val store = getKoin().get<SettingsStore>()
         val dir = File(context.filesDir, "themeshare").apply { mkdirs() }
         val wallpaperPath = data.wallpaperBase64?.let { saveImage(dir, "wallpaper", it) }
+        // 导入的主题包一律标记为非内置，且按 id 覆盖同 id 的旧包
+        val importedPack = data.pack?.let { pack ->
+            pack.copy(id = pack.id.ifBlank { java.util.UUID.randomUUID().toString() }, isBuiltin = false)
+        }
 
         store.update { settings ->
             settings.copy(
                 themeId = data.themeId.ifBlank { settings.themeId },
+                themePacks = importedPack?.let { pack ->
+                    settings.themePacks.filterNot { it.id == pack.id } + pack
+                } ?: settings.themePacks,
+                themePackId = importedPack?.id ?: settings.themePackId,
                 displaySetting = settings.displaySetting.copy(
                     userBubbleColor = data.userBubbleColor,
                     assistantBubbleColor = data.assistantBubbleColor,

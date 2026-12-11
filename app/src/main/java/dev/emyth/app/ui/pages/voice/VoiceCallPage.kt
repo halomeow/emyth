@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -73,6 +74,10 @@ import androidx.compose.ui.layout.ContentScale
 import dev.emyth.app.data.model.Avatar
 import dev.emyth.app.data.datastore.SettingsStore
 import dev.emyth.app.data.datastore.getCurrentAssistant
+import dev.emyth.app.ui.theme.LocalThemeTokens
+import dev.emyth.app.ui.components.decoration.DecorationBow
+import dev.emyth.app.ui.components.decoration.DecorationScallop
+import dev.emyth.app.ui.components.decoration.rememberActiveDecoration
 import org.koin.java.KoinJavaComponent.getKoin
 import dev.emyth.app.ui.components.ui.toComposeColor
 import kotlin.uuid.Uuid
@@ -91,12 +96,17 @@ private val ColorBgWarm = Color(0xFF241A0B)
 /**
  * 状态 -> 主色
  */
-private fun statusAccentColor(status: VoiceCallStatus): Color = when (status) {
-    VoiceCallStatus.Idle -> ColorIdle
-    VoiceCallStatus.Listening -> ColorListening
-    VoiceCallStatus.Processing -> ColorProcessing
-    VoiceCallStatus.Speaking -> ColorSpeaking
-    VoiceCallStatus.Error -> Color(0xFFE5484D)
+@Composable
+private fun statusAccentColor(status: VoiceCallStatus): Color {
+    val tokens = LocalThemeTokens.current
+    fun Long?.orFallback(fallback: Color): Color = this?.let { Color(it) } ?: fallback
+    return when (status) {
+        VoiceCallStatus.Idle -> tokens.voiceIdle.orFallback(ColorIdle)
+        VoiceCallStatus.Listening -> tokens.voiceListening.orFallback(ColorListening)
+        VoiceCallStatus.Processing -> tokens.voiceProcessing.orFallback(ColorProcessing)
+        VoiceCallStatus.Speaking -> tokens.voiceSpeaking.orFallback(ColorSpeaking)
+        VoiceCallStatus.Error -> tokens.voiceError.orFallback(Color(0xFFE5484D))
+    }
 }
 
 /**
@@ -205,6 +215,8 @@ fun VoiceCallPage(
     )
 
     val voiceBg = callSettings.voiceCallSetting
+    // 只有声明了装饰层的主题包才画通话页花边和蝴蝶结；普通主题包 decoration 为 null，零影响
+    val decoration = rememberActiveDecoration()
 
     Box(
         modifier = Modifier
@@ -238,6 +250,18 @@ fun VoiceCallPage(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
+        }
+        // 装饰层：顶部贝壳花边 + 蝴蝶结（仅声明装饰的主题包可见；画中画小窗不画）
+        if (!isInPip && decoration != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                DecorationScallop()
+                DecorationBow(modifier = Modifier.padding(top = 10.dp))
+            }
         }
         if (isInPip) {
             // 画中画简化 UI：小光球 + 挂断

@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import dev.emyth.app.ui.theme.LocalThemeTokens
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -84,13 +85,15 @@ fun <T> ChainOfThought(
     content: @Composable ChainOfThoughtScope.(T) -> Unit
 ) {
     val settings = LocalSettings.current
+    val tokens = LocalThemeTokens.current
     val thinkingAlpha = 1f - settings.displaySetting.thinkingChainTransparency / 100f
 
     var expanded by remember { mutableStateOf(false) }
     val canCollapse = steps.size > collapsedVisibleCount
     val shouldFillCollapseControlWidth = expanded || !collapsedAdaptiveWidth
 
-    val thinkingBubbleColor = settings.displaySetting.thinkingBubbleColor?.let { it.toComposeColor() }
+    val thinkingBubbleColor = tokens.chatThinkingBubble?.let { Color(it) }
+        ?: settings.displaySetting.thinkingBubbleColor?.let { it.toComposeColor() }
     val effectiveCardColors = CardDefaults.cardColors(
         containerColor = (thinkingBubbleColor ?: cardColors.containerColor).copy(alpha = thinkingAlpha),
         contentColor = cardColors.contentColor,

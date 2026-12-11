@@ -49,8 +49,10 @@ import dev.emyth.app.data.model.PromptInjection
 import dev.emyth.app.data.model.QuickMessage
 import dev.emyth.app.data.model.Tag
 import dev.emyth.app.data.sync.s3.S3Config
+import dev.emyth.app.data.workshop.WorkshopPromptPack
 import dev.emyth.app.ui.theme.CustomTheme
 import dev.emyth.app.ui.theme.PresetThemes
+import dev.emyth.app.ui.theme.ThemePack
 import dev.emyth.app.utils.JsonInstant
 import dev.emyth.app.utils.toMutableStateFlow
 import me.rerere.search.SearchCommonOptions
@@ -85,6 +87,9 @@ class SettingsStore(
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val THEME_ID = stringPreferencesKey("theme_id")
         val CUSTOM_THEMES = stringPreferencesKey("custom_themes")
+        val THEME_PACKS = stringPreferencesKey("theme_packs")
+        val THEME_PACK_ID = stringPreferencesKey("theme_pack_id")
+        val WORKSHOP_PACKS = stringPreferencesKey("workshop_prompt_packs")
         val DISPLAY_SETTING = stringPreferencesKey("display_setting")
         val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
 
@@ -251,6 +256,13 @@ class SettingsStore(
                 customThemes = preferences[CUSTOM_THEMES]?.let {
                     JsonInstant.decodeFromString(it)
                 } ?: emptyList(),
+                themePacks = preferences[THEME_PACKS]?.let {
+                    JsonInstant.decodeFromString(it)
+                } ?: emptyList(),
+                themePackId = preferences[THEME_PACK_ID],
+                workshopPromptPacks = preferences[WORKSHOP_PACKS]?.let {
+                    JsonInstant.decodeFromString(it)
+                } ?: WorkshopPromptPack.BUILTIN,
                 developerMode = preferences[DEVELOPER_MODE] == true,
                 displaySetting = JsonInstant.decodeFromString(preferences[DISPLAY_SETTING] ?: "{}"),
                 searchServices = preferences[SEARCH_SERVICES]?.let {
@@ -454,6 +466,9 @@ class SettingsStore(
             preferences[DYNAMIC_COLOR] = settings.dynamicColor
             preferences[THEME_ID] = settings.themeId
             preferences[CUSTOM_THEMES] = JsonInstant.encodeToString(settings.customThemes)
+            preferences[THEME_PACKS] = JsonInstant.encodeToString(settings.themePacks)
+            preferences[THEME_PACK_ID] = settings.themePackId
+            preferences[WORKSHOP_PACKS] = JsonInstant.encodeToString(settings.workshopPromptPacks)
             preferences[DEVELOPER_MODE] = settings.developerMode
             preferences[DISPLAY_SETTING] = JsonInstant.encodeToString(settings.displaySetting)
 
@@ -614,6 +629,9 @@ data class Settings(
     val dynamicColor: Boolean = true,
     val themeId: String = PresetThemes[0].id,
     val customThemes: List<CustomTheme> = emptyList(),
+    val themePacks: List<ThemePack> = emptyList(),
+    val themePackId: String? = null,
+    val workshopPromptPacks: List<WorkshopPromptPack> = WorkshopPromptPack.BUILTIN,
     val developerMode: Boolean = false,
     val displaySetting: DisplaySetting = DisplaySetting(),
     val enableWebSearch: Boolean = false,

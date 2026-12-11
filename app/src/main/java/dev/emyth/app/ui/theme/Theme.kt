@@ -86,14 +86,27 @@ fun RikkahubTheme(
     }
     val extendColors = if (darkTheme) ExtendDarkColors else ExtendLightColors
 
+    // 主题包解析：命中 → 用 pack；没选或没命中 → null，全部走 DisplaySetting 原逻辑
+    val resolvedPack = remember(
+        settings.themePackId,
+        settings.themePacks,
+    ) {
+        settings.themePackId?.let { id ->
+            settings.themePacks.firstOrNull { it.id == id }
+        }
+    }
+
     // 颜色自定义覆盖
     val finalColorScheme = remember(
         colorSchemeConverted,
         settings.displaySetting.primaryColor,
         settings.displaySetting.globalTextColor,
         settings.themeId,
+        resolvedPack,
     ) {
         var scheme = colorSchemeConverted
+        fun contrastOn(color: Color): Color =
+            if (0.299f * color.red + 0.587f * color.green + 0.114f * color.blue > 0.5f) Color.Black else Color.White
         settings.displaySetting.primaryColor?.let { pc ->
             val primaryColor = pc.toComposeColor()
             val luminance = 0.299f * primaryColor.red + 0.587f * primaryColor.green + 0.114f * primaryColor.blue
@@ -110,6 +123,19 @@ fun RikkahubTheme(
                 onSurface = textColor,
                 onSurfaceVariant = textColor,
             )
+        }
+        // 主题包主色覆盖：优先级最高（压在预设主题 / 自定义主色之上）
+        resolvedPack?.primary?.let { pc ->
+            val c = pc.toComposeColor()
+            scheme = scheme.copy(primary = c, onPrimary = contrastOn(c))
+        }
+        resolvedPack?.secondary?.let { sc ->
+            val c = sc.toComposeColor()
+            scheme = scheme.copy(secondary = c, onSecondary = contrastOn(c))
+        }
+        resolvedPack?.tertiary?.let { tc ->
+            val c = tc.toComposeColor()
+            scheme = scheme.copy(tertiary = c, onTertiary = contrastOn(c))
         }
         if (settings.themeId == "pearltide") {
             // 珍珠潮汐主题专属:统一让默认读取这几个 token 的容器变透明/半透明,
@@ -142,6 +168,11 @@ fun RikkahubTheme(
         else -> settings.displaySetting.materialMode
     }
 
+    // 主题包解析：命中 → 用 pack.tokens；没选或没命中 → 全 null，取色链回落零变化
+    val resolvedTokens = remember(resolvedPack) {
+        resolvedPack?.tokens ?: DefaultThemeTokens
+    }
+
     // 更新状态栏图标颜色
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -158,6 +189,7 @@ fun RikkahubTheme(
         LocalDarkMode provides darkTheme,
         LocalMaterialMode provides resolvedMaterialMode,
         LocalExtendColors provides extendColors,
+        LocalThemeTokens provides resolvedTokens,
         LocalOverscrollFactory provides null
     ) {
         MaterialExpressiveTheme(

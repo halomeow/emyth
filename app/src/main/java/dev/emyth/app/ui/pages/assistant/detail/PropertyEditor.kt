@@ -42,6 +42,7 @@ import dev.emyth.app.ui.components.ui.CardGroup
 import dev.emyth.app.ui.components.richtext.HighlightCodeVisualTransformation
 import dev.emyth.app.ui.theme.JetbrainsMono
 import dev.emyth.app.ui.theme.LocalDarkMode
+import dev.emyth.app.ui.theme.themeCodePalette
 
 private val jsonLenient = Json {
     ignoreUnknownKeys = true
@@ -193,7 +194,8 @@ fun CustomBodies(customBodies: List<CustomBody>, onUpdate: (List<CustomBody>) ->
                                 visualTransformation = HighlightCodeVisualTransformation(
                                     language = "json",
                                     highlighter = LocalHighlighter.current,
-                                    darkMode = LocalDarkMode.current
+                                    darkMode = LocalDarkMode.current,
+                                    themePalette = themeCodePalette(LocalDarkMode.current),
                                 ),
                                 textStyle = LocalTextStyle.current.merge(fontFamily = JetbrainsMono),
                             )

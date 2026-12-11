@@ -91,6 +91,7 @@ import dev.emyth.app.ui.theme.AtomOneDarkPalette
 import dev.emyth.app.ui.theme.AtomOneLightPalette
 import dev.emyth.app.ui.theme.JetbrainsMono
 import dev.emyth.app.ui.theme.LocalDarkMode
+import dev.emyth.app.ui.theme.themeCodePalette
 import dev.emyth.app.utils.base64Encode
 import dev.emyth.app.utils.toDp
 import kotlin.time.Clock
@@ -110,7 +111,7 @@ fun HighlightCodeBlock(
     ),
 ) {
     val darkMode = LocalDarkMode.current
-    val colorPalette = if (darkMode) AtomOneDarkPalette else AtomOneLightPalette
+    val colorPalette = themeCodePalette(darkMode)
     val scrollState = rememberScrollState()
     val clipboardManager = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -664,11 +665,13 @@ if (extension.isEmpty()) {
 class HighlightCodeVisualTransformation(
     val language: String,
     val highlighter: Highlighter,
-    val darkMode: Boolean
+    val darkMode: Boolean,
+    private val themePalette: HighlightTextColorPalette? = null,
 ) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val annotatedString = try {
-            val colorPalette = if (darkMode) AtomOneDarkPalette else AtomOneLightPalette
+            val colorPalette = themePalette
+                ?: if (darkMode) AtomOneDarkPalette else AtomOneLightPalette
             if (text.text.isEmpty()) {
                 AnnotatedString("")
             } else {
@@ -697,6 +700,7 @@ class HighlightCodeVisualTransformation(
             language = "regex",
             highlighter = LocalHighlighter.current,
             darkMode = LocalDarkMode.current,
+            themePalette = themeCodePalette(LocalDarkMode.current),
         )
     }
 }

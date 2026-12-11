@@ -62,6 +62,7 @@ import dev.emyth.app.ui.context.LocalNavController
 import dev.emyth.app.ui.theme.CustomColors
 import dev.emyth.app.ui.theme.JetbrainsMono
 import dev.emyth.app.ui.theme.LocalDarkMode
+import dev.emyth.app.ui.theme.themeCodePalette
 import dev.emyth.app.utils.plus
 import me.rerere.search.SearchCommonOptions
 import me.rerere.search.SearchResult
@@ -938,7 +939,8 @@ internal fun CustomJsOptions(
             visualTransformation = HighlightCodeVisualTransformation(
                 language = "javascript",
                 highlighter = highlighter,
-                darkMode = darkMode
+                darkMode = darkMode,
+                themePalette = themeCodePalette(darkMode),
             ),
             textStyle = MaterialTheme.typography.bodySmall.merge(fontFamily = JetbrainsMono),
         )
@@ -970,7 +972,8 @@ internal fun CustomJsOptions(
             visualTransformation = HighlightCodeVisualTransformation(
                 language = "javascript",
                 highlighter = highlighter,
-                darkMode = darkMode
+                darkMode = darkMode,
+                themePalette = themeCodePalette(darkMode),
             ),
             textStyle = MaterialTheme.typography.bodySmall.merge(fontFamily = JetbrainsMono),
         )

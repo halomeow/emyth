@@ -408,7 +408,7 @@ private fun ChatPageContent(
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val chatBackgroundPainter = rememberChatBackgroundPainter(setting)
     val chatBackgroundVisuals = rememberChatBackgroundVisuals(setting)
-    val bubbleBlurBackgroundModel = setting.getCurrentAssistant().background
+    val bubbleBlurBackgroundModel = rememberChatBackgroundModel(setting)
     val bubbleBlurContext = LocalContext.current.applicationContext
     var bubbleBlurBackgroundBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(bubbleBlurBackgroundModel) {
@@ -603,8 +603,8 @@ private fun ChatPageContent(
                             )
                         )
                     },
-                    onCompressContext = { additionalPrompt, targetTokens, keepRecentMessages ->
-                        vm.handleCompressContext(additionalPrompt, targetTokens, keepRecentMessages)
+                    onCompressContext = { additionalPrompt, targetTokens, keepRecentMessages, saveToMemory ->
+                        vm.handleCompressContext(additionalPrompt, targetTokens, keepRecentMessages, saveToMemory)
                     },
                     )
                 }

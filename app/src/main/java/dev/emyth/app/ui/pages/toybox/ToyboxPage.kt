@@ -51,6 +51,7 @@ import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AppStore
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.Puzzle
+import me.rerere.hugeicons.stroke.Tools
 import java.io.File
 
 private val TOY_FILE_EXTENSIONS = setOf(
@@ -139,6 +140,15 @@ fun ToyboxPage() {
             contentPadding = innerPadding + PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item {
+                ToyEntry(
+                    title = "工作间",
+                    subtitle = "一张施工单一个对话，做好的文件直接导入玩具箱",
+                    onClick = { navController.navigate(Screen.Workshop) },
+                ) {
+                    Icon(HugeIcons.Tools, null, modifier = Modifier.size(24.dp))
+                }
+            }
             item {
                 ToyEntry(
                     title = "网页小应用",

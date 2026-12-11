@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.IntSize
 import kotlin.math.max
 import dev.emyth.app.ui.theme.LocalDarkMode
 import dev.emyth.app.ui.theme.LocalMaterialMode
+import dev.emyth.app.ui.theme.LocalThemeTokens
 import dev.emyth.app.data.datastore.BubbleCornerStyle
 import dev.emyth.app.ui.theme.liquidGlass
 import dev.emyth.app.data.datastore.DisplayMaterialMode
@@ -267,9 +268,12 @@ fun ChatMessage(
 ) {
     val message = node.messages[node.selectIndex].recallPresentation()
     val settings = LocalDisplaySettings.current
+    val tokens = LocalThemeTokens.current
     val textStyle = LocalTextStyle.current.copy(
         fontSize = LocalTextStyle.current.fontSize * settings.fontSizeRatio,
-        color = settings.chatTextColor?.let { it.toComposeColor() } ?: Color.Unspecified,
+        color = tokens.chatText?.let { Color(it) }
+            ?: settings.chatTextColor?.let { it.toComposeColor() }
+            ?: Color.Unspecified,
         lineHeight = LocalTextStyle.current.lineHeight * settings.fontSizeRatio,
         fontFamily = when (settings.chatFontFamily) {
             ChatFontFamily.DEFAULT -> FontFamily.Default
@@ -552,7 +556,9 @@ private fun MessagePartsBlock(
                                                 key(segIndex) {
                                                     BubbleSurface(
                                                         cornerRadius = displaySettings.bubbleCornerRadius.dp,
-                                                        color = displaySettings.userBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.secondaryContainer,
+                                                        color = tokens.chatUserBubble?.let { Color(it) }
+                                                            ?: displaySettings.userBubbleColor?.let { it.toComposeColor() }
+                                                            ?: MaterialTheme.colorScheme.secondaryContainer,
                                                         bubbleAlpha = bubbleAlpha,
                                                         cornerStyle = displaySettings.bubbleCornerStyle,
                                                         isUser = true,
@@ -574,7 +580,9 @@ private fun MessagePartsBlock(
                                     } else {
                                         BubbleSurface(
                                             cornerRadius = displaySettings.bubbleCornerRadius.dp,
-                                            color = displaySettings.userBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.secondaryContainer,
+                                            color = tokens.chatUserBubble?.let { Color(it) }
+                                                ?: displaySettings.userBubbleColor?.let { it.toComposeColor() }
+                                                ?: MaterialTheme.colorScheme.secondaryContainer,
                                             bubbleAlpha = bubbleAlpha,
                                             cornerStyle = displaySettings.bubbleCornerStyle,
                                             isUser = true,
@@ -604,7 +612,9 @@ private fun MessagePartsBlock(
                                                 if (displaySettings.showAssistantBubble) {
                                                     BubbleSurface(
                                                         cornerRadius = displaySettings.bubbleCornerRadius.dp,
-                                                        color = displaySettings.assistantBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                        color = tokens.chatAssistantBubble?.let { Color(it) }
+                                                            ?: displaySettings.assistantBubbleColor?.let { it.toComposeColor() }
+                                                            ?: MaterialTheme.colorScheme.surfaceContainerHigh,
                                                         bubbleAlpha = bubbleAlpha,
                                                         onLongPress = { onQuote(segment) },
                                                     cornerStyle = displaySettings.bubbleCornerStyle,
@@ -637,7 +647,9 @@ private fun MessagePartsBlock(
                                     if (displaySettings.showAssistantBubble) {
                                         BubbleSurface(
                                             cornerRadius = displaySettings.bubbleCornerRadius.dp,
-                                            color = displaySettings.assistantBubbleColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            color = tokens.chatAssistantBubble?.let { Color(it) }
+                                                            ?: displaySettings.assistantBubbleColor?.let { it.toComposeColor() }
+                                                            ?: MaterialTheme.colorScheme.surfaceContainerHigh,
                                             bubbleAlpha = bubbleAlpha,
                                         cornerStyle = displaySettings.bubbleCornerStyle,
                                         ) {

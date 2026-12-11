@@ -12,7 +12,6 @@ import dev.emyth.app.AppScope
 import dev.emyth.app.data.ai.AILoggingManager
 import dev.emyth.app.data.ai.tools.LocalTools
 import dev.emyth.app.data.event.AppEventBus
-import dev.emyth.app.data.service.MemoryBankService
 import dev.emyth.app.service.ChatService
 import dev.emyth.app.utils.EmojiData
 import dev.emyth.app.utils.EmojiUtils
@@ -39,6 +38,11 @@ val appModule = module {
     single {
         dev.emyth.app.data.repository.SshHostRepository(
             get<dev.emyth.app.data.db.AppDatabase>().sshHostDao()
+        )
+    }
+    single {
+        dev.emyth.app.data.repository.WorkshopRepository(
+            dao = get<dev.emyth.app.data.db.AppDatabase>().workshopDao(),
         )
     }
     single {
@@ -114,14 +118,6 @@ val appModule = module {
 
     single {
         AILoggingManager()
-    }
-
-    single {
-        MemoryBankService(
-            memoryBankDAO = get(),
-            okHttpClient = get(),
-            context = get()
-        )
     }
 
     single {

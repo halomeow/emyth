@@ -1,10 +1,14 @@
 package dev.emyth.app.data.themeshare
 
+import dev.emyth.app.ui.theme.ThemePack
 import kotlinx.serialization.Serializable
 
 /**
  * 一套主题的分享数据（序列化成 JSON 后 gzip+base64 成分享码）。
  * 图片以 base64 字符串内嵌，纯本地编解码，不依赖服务器。
+ *
+ * v1：只有 DisplaySetting 字段。
+ * v2：增加 [pack]，携带完整主题包；老版本解码时该字段被忽略。
  */
 @Serializable
 data class ThemeShareData(
@@ -33,4 +37,6 @@ data class ThemeShareData(
     val inputFieldColor: Long? = null,
     // 图片（base64，可为空）
     val wallpaperBase64: String? = null,
+    // 主题包（v2 起；null 表示只分享 DisplaySetting）
+    val pack: ThemePack? = null,
 )

@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -92,6 +93,9 @@ import dev.emyth.app.data.model.Conversation
 import dev.emyth.app.data.model.Folder
 import dev.emyth.app.data.repository.ConversationRepository
 import dev.emyth.app.ui.components.ai.AssistantPicker
+import dev.emyth.app.ui.components.decoration.DecorationPearls
+import dev.emyth.app.ui.components.decoration.DecorationScallop
+import dev.emyth.app.ui.components.decoration.rememberActiveDecoration
 import dev.emyth.app.ui.components.ui.BackupReminderCard
 import dev.emyth.app.ui.components.ui.Greeting
 import dev.emyth.app.ui.components.ui.Tooltip
@@ -105,6 +109,7 @@ import dev.emyth.app.ui.hooks.readBooleanPreference
 import dev.emyth.app.ui.hooks.rememberIsPlayStoreVersion
 import dev.emyth.app.ui.hooks.useEditState
 import dev.emyth.app.ui.modifier.onClick
+import dev.emyth.app.ui.theme.LocalThemeTokens
 import dev.emyth.app.utils.navigateToChatPage
 import dev.emyth.app.utils.toDp
 import org.koin.androidx.compose.koinViewModel
@@ -171,14 +176,20 @@ fun ChatDrawerContent(
     var conversationToMoveFolder by remember { mutableStateOf<Conversation?>(null) }
     val folderSheetState = rememberModalBottomSheetState()
     var showCreateFolderDialog by remember { mutableStateOf(false) }
+    var conversationToRename by remember { mutableStateOf<Conversation?>(null) }
     var folderToRename by remember { mutableStateOf<Folder?>(null) }
     var folderToDelete by remember { mutableStateOf<Folder?>(null) }
 
     // Menu popup 状态
     var showMenuPopup by remember { mutableStateOf(false) }
 
+    // 只有声明了装饰层的主题包才画侧栏花边和珍珠点；普通主题包 decoration 为 null，零影响
+    val decoration = rememberActiveDecoration()
+
     ModalDrawerSheet(
-        modifier = Modifier.width(300.dp)
+        modifier = Modifier.width(300.dp),
+        drawerContainerColor = LocalThemeTokens.current.drawerContainer?.let { Color(it) }
+            ?: DrawerDefaults.containerColor,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             // 侧边栏背景图（最底层）
@@ -206,6 +217,15 @@ fun ChatDrawerContent(
                 modifier = Modifier.padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+            // 装饰层：抽屉顶部一条贝壳花边（仅声明装饰的主题包可见）
+            if (decoration != null) {
+                DecorationScallop(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 2.dp)
+                )
+            }
+
             if (settings.displaySetting.showUpdates && !isPlayStore) {
                 UpdateCard(vm)
             }
@@ -272,6 +292,15 @@ fun ChatDrawerContent(
                 }
             }
 
+            // 装饰层：昵称下方的珍珠进度点（仅声明装饰的主题包可见）
+            if (decoration != null) {
+                DecorationPearls(
+                    count = 5,
+                    filled = 3,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+
             DrawerActions(
                 navController = navController,
                 drawerItemAlpha = settings.displaySetting.drawerItemAlpha,
@@ -321,6 +350,9 @@ fun ChatDrawerContent(
                 onMoveToFolder = {
                     conversationToMoveFolder = it
                     showMoveToFolderSheet = true
+                },
+                onRename = {
+                    conversationToRename = it
                 }
             )
 
@@ -540,6 +572,10 @@ fun ChatDrawerContent(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (decoration != null) {
+                    DecorationScallop()
+                }
+
                 Text(
                     text = stringResource(R.string.chat_page_move_to_folder),
                     style = MaterialTheme.typography.titleLarge,
@@ -673,6 +709,37 @@ fun ChatDrawerContent(
         )
     }
 
+    // 重命名对话对话框
+    conversationToRename?.let { conversation ->
+        var title by remember(conversation.id) { mutableStateOf(conversation.title) }
+        AlertDialog(
+            onDismissRequest = { conversationToRename = null },
+            title = { Text(stringResource(R.string.chat_page_rename)) },
+            text = {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        drawerVm.renameConversation(conversation, title)
+                        conversationToRename = null
+                    },
+                    enabled = title.isNotBlank()
+                ) { Text(stringResource(R.string.chat_page_save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { conversationToRename = null }) {
+                    Text(stringResource(R.string.chat_page_cancel))
+                }
+            }
+        )
+    }
+
     // 删除文件夹确认
     folderToDelete?.let { folder ->
         AlertDialog(
@@ -715,6 +782,10 @@ fun ChatDrawerContent(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                if (decoration != null) {
+                    DecorationScallop()
+                }
+
                 Text(
                     text = stringResource(R.string.chat_page_move_to_assistant),
                     style = MaterialTheme.typography.titleLarge,
@@ -759,7 +830,8 @@ private fun DrawerActions(
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp),
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = drawerItemAlpha),
+            color = LocalThemeTokens.current.drawerItem?.let { Color(it).copy(alpha = drawerItemAlpha) }
+                ?: MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = drawerItemAlpha),
         ) {
             Row(
                 modifier = Modifier
@@ -772,12 +844,14 @@ private fun DrawerActions(
                     imageVector = HugeIcons.Search01,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = LocalThemeTokens.current.drawerText?.let { Color(it) }
+                        ?: MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.chat_page_search_chats),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = LocalThemeTokens.current.drawerText?.let { Color(it) }
+                        ?: MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -789,7 +863,8 @@ private fun DrawerActions(
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp),
             shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = drawerItemAlpha),
+            color = LocalThemeTokens.current.drawerItem?.let { Color(it).copy(alpha = drawerItemAlpha) }
+                ?: MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = drawerItemAlpha),
         ) {
             Row(
                 modifier = Modifier
@@ -802,12 +877,14 @@ private fun DrawerActions(
                     imageVector = HugeIcons.TransactionHistory,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = LocalThemeTokens.current.drawerText?.let { Color(it) }
+                        ?: MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.chat_page_history),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = LocalThemeTokens.current.drawerText?.let { Color(it) }
+                        ?: MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -924,9 +1001,11 @@ private fun FolderChip(
     Surface(
         shape = CircleShape,
         color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            LocalThemeTokens.current.drawerItemSelected?.let { Color(it) }
+                ?: MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            LocalThemeTokens.current.drawerItem?.let { Color(it) }
+                ?: MaterialTheme.colorScheme.surfaceContainerLow
         },
         modifier = Modifier
             .clip(CircleShape)

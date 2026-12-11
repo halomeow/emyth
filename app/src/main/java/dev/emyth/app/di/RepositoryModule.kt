@@ -16,6 +16,7 @@ import dev.emyth.app.data.repository.FilesRepository
 import dev.emyth.app.data.repository.FolderRepository
 import dev.emyth.app.data.repository.GenMediaRepository
 import dev.emyth.app.data.repository.MemoryRepository
+import dev.emyth.app.data.repository.ThemePackRepository
 import dev.emyth.app.data.repository.WorkspaceRepository
 import dev.emyth.app.data.security.SecurityAuditRepository
 import me.rerere.workspace.ProotShellRunner
@@ -36,6 +37,10 @@ val repositoryModule = module {
 
     single {
         MemoryRepository(get())
+    }
+
+    single {
+        ThemePackRepository(get(), get())
     }
 
     single {

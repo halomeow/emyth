@@ -110,6 +110,7 @@ import dev.emyth.app.data.datastore.Settings
 import dev.emyth.app.data.datastore.getCurrentAssistant
 import dev.emyth.app.data.datastore.getCurrentChatModel
 import dev.emyth.app.data.datastore.getQuickMessagesOfAssistant
+import dev.emyth.app.ui.theme.LocalThemeTokens
 import dev.emyth.app.data.files.FilesManager
 import dev.emyth.app.data.model.Assistant
 import dev.emyth.app.data.model.Conversation
@@ -153,7 +154,7 @@ fun ChatInput(
     onUpdateChatModel: (Model) -> Unit,
     onUpdateAssistant: (Assistant) -> Unit,
     onUpdateSearchService: (Int) -> Unit,
-    onCompressContext: (additionalPrompt: String, targetTokens: Int, keepRecentMessages: Int) -> Job,
+    onCompressContext: (additionalPrompt: String, targetTokens: Int, keepRecentMessages: Int, saveToMemory: Boolean) -> Job,
     onCancelClick: () -> Unit,
     onSendClick: () -> Unit,
     onLongSendClick: () -> Unit,
@@ -163,6 +164,7 @@ fun ChatInput(
     val toaster = LocalToaster.current
     val assistant = settings.getCurrentAssistant()
     val hazeTintColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val tokens = LocalThemeTokens.current
 
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -514,7 +516,9 @@ fun ChatInput(
                 // When background image is set, make surface transparent so image is visible
                 color = if (inputBgBitmap != null) Color.Transparent
                     else if (settings.displaySetting.enableBlurEffect) Color.Transparent
-                    else settings.displaySetting.inputFieldColor?.let { it.toComposeColor() } ?: hazeTintColor,
+                    else tokens.inputContainer?.let { Color(it) }
+                        ?: settings.displaySetting.inputFieldColor?.let { it.toComposeColor() }
+                        ?: hazeTintColor,
             ) {
                 // Use Box so background image can match parent size
                 Box {
@@ -829,7 +833,8 @@ private fun TextInputRow(
         if (state.quoteText != null) {
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = LocalThemeTokens.current.inputContainer?.let { Color(it).copy(alpha = 0.6f) }
+                    ?: MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
                     modifier = Modifier
@@ -843,7 +848,9 @@ private fun TextInputRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
-                        color = displaySettings.quoteColor?.let { it.toComposeColor() } ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = LocalThemeTokens.current.chatQuote?.let { Color(it) }
+                            ?: displaySettings.quoteColor?.let { it.toComposeColor() }
+                            ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.width(8.dp))
                     Icon(
@@ -921,8 +928,10 @@ private fun TextInputRow(
             colors = TextFieldDefaults.colors().copy(
                 unfocusedIndicatorColor = Color.Transparent,
                 focusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f),
+                focusedContainerColor = (LocalThemeTokens.current.inputContainer?.let { Color(it) }
+                    ?: MaterialTheme.colorScheme.surfaceContainerHigh).copy(alpha = 0.6f),
+                unfocusedContainerColor = (LocalThemeTokens.current.inputContainer?.let { Color(it) }
+                    ?: MaterialTheme.colorScheme.surfaceContainerHigh).copy(alpha = 0.6f),
             ),
             trailingIcon = {
                 if (isFocused) {

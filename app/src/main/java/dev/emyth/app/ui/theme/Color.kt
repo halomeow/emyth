@@ -180,10 +180,22 @@ object CustomColors {
 
     val topBarColors: TopAppBarColors
         @Composable get() {
-            return if (!LocalDarkMode.current) TopAppBarDefaults.topAppBarColors(
-                containerColor = colorScheme.surfaceContainer,
-                scrolledContainerColor = colorScheme.surfaceContainer
+            val tokens = LocalThemeTokens.current
+            val container = tokens.topbarContainer?.let { Color(it) }
+                ?: colorScheme.surfaceContainer
+            val titleColor = tokens.topbarTitle?.let { Color(it) }
+                ?: Color.Unspecified
+            val iconColor = tokens.topbarIcon?.let { Color(it) }
+                ?: Color.Unspecified
+            val base = if (!LocalDarkMode.current) TopAppBarDefaults.topAppBarColors(
+                containerColor = container,
+                scrolledContainerColor = container
             ) else TopAppBarDefaults.topAppBarColors()
+            return base.copy(
+                titleContentColor = if (titleColor != Color.Unspecified) titleColor else base.titleContentColor,
+                navigationIconContentColor = if (iconColor != Color.Unspecified) iconColor else base.navigationIconContentColor,
+                actionIconContentColor = if (iconColor != Color.Unspecified) iconColor else base.actionIconContentColor,
+            )
         }
 
     val cardColors: CardColors

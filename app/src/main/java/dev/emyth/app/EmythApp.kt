@@ -34,9 +34,11 @@ import dev.emyth.app.di.viewModelModule
 import dev.emyth.app.plugin.di.pluginModule
 import dev.emyth.app.data.files.FilesManager
 import dev.emyth.app.data.datastore.SettingsStore
+import dev.emyth.app.data.repository.ThemePackRepository
 import dev.emyth.app.data.service.DailySummaryService
 import dev.emyth.app.data.service.DeviceEventAiTriggerService
 import dev.emyth.app.data.service.DeviceEventTrackingService
+import dev.emyth.app.data.service.MemoryBankService
 import dev.emyth.app.data.service.ProactiveMessageService
 import dev.emyth.app.data.service.SupabaseSyncService
 import dev.emyth.app.service.ChatService
@@ -185,6 +187,12 @@ class EmythApp : Application() {
         // Increment launch count
         incrementLaunchCount()
 
+        // Seed builtin theme packs from assets (idempotent)
+        seedBuiltinThemePacks()
+
+        // Backfill memory tags for entries written before the tagger existed
+        backfillMemoryTags()
+
         // Composer.setDiagnosticStackTraceMode(ComposeStackTraceMode.Auto)
     }
 
@@ -197,6 +205,38 @@ class EmythApp : Application() {
                 Log.i(TAG, "incrementLaunchCount: ${store.settingsFlowRaw.first().launchCount}")
             }.onFailure {
                 Log.e(TAG, "incrementLaunchCount failed", it)
+            }
+        }
+    }
+
+    private fun seedBuiltinThemePacks() {
+        get<AppScope>().launch(Dispatchers.IO) {
+            runCatching {
+                get<ThemePackRepository>().seedBuiltinPacks()
+            }.onFailure {
+                Log.e(TAG, "seedBuiltinThemePacks failed", it)
+            }
+        }
+    }
+
+    private fun backfillMemoryTags() {
+        get<AppScope>().launch(Dispatchers.IO) {
+            runCatching {
+                val service = get<MemoryBankService>()
+                var total = 0
+                var batches = 0
+                // 每批 50 条、最多 10 批（500 条）；批间让出一次调度，避免启动时长时间占住 IO。
+                // tagPendingEntries 返回 0 表示已追平水位线，立即停止。
+                while (batches < 10) {
+                    batches++
+                    val count = service.tagPendingEntries(50)
+                    if (count <= 0) break
+                    total += count
+                    delay(50)
+                }
+                if (total > 0) Log.i(TAG, "backfillMemoryTags: tagged $total entries")
+            }.onFailure {
+                Log.e(TAG, "backfillMemoryTags failed", it)
             }
         }
     }

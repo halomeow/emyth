@@ -35,6 +35,8 @@ import me.rerere.ai.ui.isEmptyUIMessage
 import dev.emyth.app.R
 import dev.emyth.app.data.model.Assistant
 import dev.emyth.app.data.model.Avatar
+import dev.emyth.app.ui.components.decoration.DecorationBow
+import dev.emyth.app.ui.components.decoration.rememberActiveDecoration
 import dev.emyth.app.ui.components.ui.AutoAIIcon
 import dev.emyth.app.ui.components.ui.UIAvatar
 import dev.emyth.app.ui.context.LocalSettings
@@ -133,6 +135,8 @@ fun ChatMessageAssistantAvatar(
     val settings = LocalSettings.current
     val showIcon = settings.displaySetting.showModelIcon
     val useAssistantAvatar = assistant?.useAssistantAvatar == true
+    // 只有声明了装饰层的主题包才画署名蝴蝶结；普通主题包 decoration 为 null，零影响
+    val decoration = rememberActiveDecoration()
     if (message.role == MessageRole.ASSISTANT && (model != null || useAssistantAvatar)) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -161,11 +165,16 @@ fun ChatMessageAssistantAvatar(
                     modifier = Modifier.weight(1f)
                 ) {
                     if(settings.displaySetting.showModelName) {
-                        Text(
-                            text = assistant.name.ifEmpty { stringResource(R.string.assistant_page_default_assistant) },
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                            maxLines = 1,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (decoration != null) {
+                                DecorationBow(modifier = Modifier.padding(end = 7.dp))
+                            }
+                            Text(
+                                text = assistant.name.ifEmpty { stringResource(R.string.assistant_page_default_assistant) },
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                                maxLines = 1,
+                            )
+                        }
                         if (settings.displaySetting.showDateBelowName) {
                             Text(
                                 text = message.createdAt.toJavaLocalDateTime().toLocalString(),
@@ -197,10 +206,15 @@ fun ChatMessageAssistantAvatar(
                     modifier = Modifier.weight(1f)
                 ) {
                     if(settings.displaySetting.showModelName) {
-                        Text(
-                            text = model.displayName,
-                            style = MaterialTheme.typography.titleSmallEmphasized,
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (decoration != null) {
+                                DecorationBow(modifier = Modifier.padding(end = 7.dp))
+                            }
+                            Text(
+                                text = model.displayName,
+                                style = MaterialTheme.typography.titleSmallEmphasized,
+                            )
+                        }
                         if (settings.displaySetting.showDateBelowName) {
                             Text(
                                 text = message.createdAt.toJavaLocalDateTime().toLocalString(),

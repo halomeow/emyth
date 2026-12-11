@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import dev.emyth.app.R
 import dev.emyth.app.data.datastore.SettingsStore
+import dev.emyth.app.data.model.Conversation
 import dev.emyth.app.data.model.Folder
 import dev.emyth.app.data.repository.ConversationRepository
 import dev.emyth.app.data.repository.FolderRepository
@@ -179,6 +180,17 @@ class ChatDrawerVM(
             }
         }
         return true
+    }
+
+    /**
+     * 重命名会话：保存整对象，标题变化经 Room Flow 自动刷新侧栏列表
+     */
+    fun renameConversation(conversation: Conversation, title: String) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            chatService.saveConversation(conversation.id, conversation.copy(title = trimmed))
+        }
     }
 
     fun moveConversationToFolder(conversationId: Uuid, folderId: Uuid?) {

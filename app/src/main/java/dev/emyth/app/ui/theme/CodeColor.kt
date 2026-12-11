@@ -6,6 +6,7 @@
 
 package dev.emyth.app.ui.theme
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import me.rerere.highlight.HighlightTextColorPalette
 
@@ -46,3 +47,29 @@ val AtomOneLightPalette = HighlightTextColorPalette(
     attrValue = Color(0xFF50a14f),  // 绿色
     fallback = Color(0xFF383a42)    // 深灰色
 )
+
+/**
+ * 用主题包的 code.* token 覆盖当前调色板。
+ * 五个 token 全为 null 时直接返回原对象（`===` 不变），保证未选主题包时零变化。
+ */
+fun HighlightTextColorPalette.withThemeTokens(tokens: ThemeTokens): HighlightTextColorPalette {
+    if (tokens.codeKeyword == null && tokens.codeString == null && tokens.codeNumber == null &&
+        tokens.codeComment == null && tokens.codeFunction == null
+    ) {
+        return this
+    }
+    fun Long?.toColorOrNull(): Color? = this?.let { runCatching { Color(it) }.getOrNull() }
+    val base = this
+    return base.copy(
+        keyword = tokens.codeKeyword.toColorOrNull() ?: base.keyword,
+        string = tokens.codeString.toColorOrNull() ?: base.string,
+        number = tokens.codeNumber.toColorOrNull() ?: base.number,
+        comment = tokens.codeComment.toColorOrNull() ?: base.comment,
+        function = tokens.codeFunction.toColorOrNull() ?: base.function,
+    )
+}
+
+/** 当前生效的代码高亮调色板：Atom One 基色 + 主题包 code.* 覆盖 */
+@Composable
+fun themeCodePalette(darkMode: Boolean): HighlightTextColorPalette =
+    (if (darkMode) AtomOneDarkPalette else AtomOneLightPalette).withThemeTokens(LocalThemeTokens.current)

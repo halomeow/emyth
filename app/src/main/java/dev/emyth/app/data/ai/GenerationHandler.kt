@@ -50,6 +50,7 @@ import dev.emyth.app.data.ai.transformers.OutputMessageTransformer
 import dev.emyth.app.data.ai.transformers.onGenerationFinish
 import dev.emyth.app.data.ai.transformers.transforms
 import dev.emyth.app.data.ai.transformers.visualTransforms
+import dev.emyth.app.data.ai.tools.buildMemoryBankTools
 import dev.emyth.app.data.ai.tools.buildMemoryTools
 import dev.emyth.app.data.ai.tools.buildWriteFilesTool
 import dev.emyth.app.data.datastore.Settings
@@ -132,6 +133,34 @@ class GenerationHandler(
                         onDelete = { id ->
                             memoryRepo.deleteMemory(id)
                         }
+                    ).let(this::addAll)
+                    buildMemoryBankTools(
+                        json = json,
+                        onCreate = { content ->
+                            memoryBankService.rememberEntry(
+                                detail = content,
+                                assistantId = if (assistant.useGlobalMemory) null else assistant.id.toString(),
+                                sourceType = "manual",
+                            )
+                        },
+                        onEdit = { id, content ->
+                            memoryBankService.editEntry(id, content)
+                        },
+                        onDelete = { id ->
+                            memoryBankService.forgetEntry(id)
+                        },
+                        onList = { query ->
+                            if (query.isBlank()) {
+                                memoryBankService.listEntries(8)
+                            } else {
+                                memoryBankService.recallByMagnet(
+                                    query = query,
+                                    assistantId = null,
+                                    budget = 800,
+                                    maxItems = 8,
+                                ).map { it.entry }.ifEmpty { memoryBankService.listEntries(8) }
+                            }
+                        },
                     ).let(this::addAll)
                 }
                 // 文件写入工具 - AI可直接将文件内容写入设备或打包ZIP
@@ -397,6 +426,21 @@ class GenerationHandler(
                 if (assistant.enableMemory) {
                     appendLine()
                     append(buildMemoryPrompt(memories = memories))
+                    // 本地记忆库：按本次输入做磁铁召回，分层注入（空层自动消失）
+                    runCatching {
+                        val queryText = messages.lastOrNull { it.role == MessageRole.USER }
+                            ?.toText()
+                            ?.take(500)
+                            .orEmpty()
+                        val block = memoryBankService.buildRecallBlock(
+                            query = queryText,
+                            assistantId = if (assistant.useGlobalMemory) null else assistant.id.toString(),
+                        )
+                        if (block.isNotBlank()) {
+                            appendLine()
+                            append(block)
+                        }
+                    }.onFailure { Log.w(TAG, "memory bank recall failed", it) }
                 }
  
                 // 外置记忆库召回

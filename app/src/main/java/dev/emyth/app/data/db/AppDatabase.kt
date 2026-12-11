@@ -19,7 +19,9 @@ import dev.emyth.app.data.db.dao.GenMediaDAO
 import dev.emyth.app.data.db.dao.ManagedFileDAO
 import dev.emyth.app.data.db.dao.MemoryBankDAO
 import dev.emyth.app.data.db.dao.MemoryDAO
+import dev.emyth.app.data.db.dao.MemoryEntryDAO
 import dev.emyth.app.data.db.dao.MessageNodeDAO
+import dev.emyth.app.data.db.dao.WorkshopDAO
 import dev.emyth.app.data.db.dao.WorkspaceDAO
 import dev.emyth.app.data.db.entity.ConversationEntity
 import dev.emyth.app.data.db.entity.FavoriteEntity
@@ -28,7 +30,12 @@ import dev.emyth.app.data.db.entity.GenMediaEntity
 import dev.emyth.app.data.db.entity.ManagedFileEntity
 import dev.emyth.app.data.db.entity.MemoryBankEntity
 import dev.emyth.app.data.db.entity.MemoryEntity
+import dev.emyth.app.data.db.entity.MemoryEntryEntity
+import dev.emyth.app.data.db.entity.MemoryTagEntity
 import dev.emyth.app.data.db.entity.MessageNodeEntity
+import dev.emyth.app.data.db.entity.TaggerWatermarkEntity
+import dev.emyth.app.data.db.entity.WorkshopMessageEntity
+import dev.emyth.app.data.db.entity.WorkshopSessionEntity
 import dev.emyth.app.data.db.entity.SshHostEntity
 import dev.emyth.app.data.db.entity.WorkspaceEntity
 import dev.emyth.app.data.db.dao.SshHostDao
@@ -58,8 +65,13 @@ import dev.emyth.app.utils.JsonInstant
         WorkflowRunEntity::class,
         SshHostEntity::class,
         SecurityAuditEntity::class,
+        MemoryEntryEntity::class,
+        MemoryTagEntity::class,
+        TaggerWatermarkEntity::class,
+        WorkshopSessionEntity::class,
+        WorkshopMessageEntity::class,
     ],
-    version = 29,
+    version = 30,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -95,6 +107,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDAO
 
     abstract fun memoryBankDao(): MemoryBankDAO
+
+    abstract fun memoryEntryDao(): MemoryEntryDAO
+
+    abstract fun workshopDao(): WorkshopDAO
 
     abstract fun workspaceDao(): WorkspaceDAO
 
