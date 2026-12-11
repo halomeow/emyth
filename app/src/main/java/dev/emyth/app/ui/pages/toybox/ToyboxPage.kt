@@ -49,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AppStore
+import me.rerere.hugeicons.stroke.Brain01
 import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.Puzzle
 import me.rerere.hugeicons.stroke.Tools
@@ -165,6 +166,15 @@ fun ToyboxPage() {
                     onClick = { navController.navigate(Screen.SettingPlugins) },
                 ) {
                     Icon(HugeIcons.Puzzle, null, modifier = Modifier.size(24.dp))
+                }
+            }
+            item {
+                ToyEntry(
+                    title = "记忆库",
+                    subtitle = "助手记住的东西都在这儿，能翻能改能删",
+                    onClick = { navController.navigate(Screen.MemoryBank) },
+                ) {
+                    Icon(HugeIcons.Brain01, null, modifier = Modifier.size(24.dp))
                 }
             }
             item {

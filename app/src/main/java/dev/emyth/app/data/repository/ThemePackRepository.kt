@@ -11,6 +11,7 @@ import android.util.Log
 import dev.emyth.app.data.datastore.SettingsStore
 import dev.emyth.app.ui.theme.ThemePack
 import dev.emyth.app.utils.JsonInstant
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.first
 
 /**
@@ -44,10 +45,14 @@ class ThemePackRepository(
     suspend fun seedBuiltinPacks() {
         val packs = BUILTIN_PACK_ASSETS.mapNotNull { readBuiltinPack(it) }
         if (packs.isEmpty()) return
-        val current = store.settingsFlowRaw.first()
-        val added = packs.filter { pack -> current.themePacks.none { it.id == pack.id } }
+        // 冷启动时 settingsFlow 还是 Settings.dummy()（init=true），此时 update() 会打
+        // "Cannot update dummy settings" 直接 return，主题包就被静默丢掉了。
+        // 所以先等 datastore 产出第一份真实值再写。
+        val ready = store.settingsFlow.filterNot { it.init }.first()
+        val added = packs.filter { pack -> ready.themePacks.none { it.id == pack.id } }
         if (added.isEmpty()) return
-        store.update(current.copy(themePacks = current.themePacks + added))
+        // 用 update(fn) 基于最新内存值改，避免与启动期其它设置写入互相覆盖
+        store.update { current -> current.copy(themePacks = current.themePacks + added) }
         added.forEach { Log.i(TAG, "seedBuiltinPacks: added ${it.name} (${it.id})") }
     }
 }

@@ -11,6 +11,7 @@ import me.rerere.hugeicons.stroke.PencilEdit01
 import me.rerere.hugeicons.stroke.Add01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.Brain01
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,12 +54,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastForEach
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.emyth.app.R
+import dev.emyth.app.Screen
 import dev.emyth.app.data.model.Assistant
 import dev.emyth.app.data.model.AssistantMemory
 import dev.emyth.app.data.model.ExternalMemory
 import dev.emyth.app.ui.components.nav.BackButton
 import dev.emyth.app.ui.components.ui.CardGroup
 import dev.emyth.app.ui.components.ui.RikkaConfirmDialog
+import dev.emyth.app.ui.context.LocalNavController
 import dev.emyth.app.ui.hooks.EditStateContent
 import dev.emyth.app.ui.hooks.useEditState
 import dev.emyth.app.ui.theme.CustomColors
@@ -129,6 +132,7 @@ private fun AssistantMemoryContent(
     }
     var pendingDeleteMemory by remember { mutableStateOf<AssistantMemory?>(null) }
     var showExternalMemoryPicker by remember { mutableStateOf(false) }
+    val navController = LocalNavController.current
 
     // 记忆对话框
     memoryDialogState.EditStateContent { memory, update ->
@@ -277,6 +281,33 @@ private fun AssistantMemoryContent(
                     }
                 }
             )
+        }
+
+        // 记忆库页面的入口放在助手记忆页, 方便从这里直接翻所有记忆
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            ),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { navController.navigate(Screen.MemoryBank) }
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(HugeIcons.Brain01, contentDescription = null)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("打开记忆库", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "汇总全部助手记住的内容，可搜索、编辑和删除",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
 
         Box(

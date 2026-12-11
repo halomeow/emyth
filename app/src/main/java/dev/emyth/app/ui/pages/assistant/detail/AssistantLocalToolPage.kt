@@ -24,16 +24,22 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import dev.emyth.app.R
 import dev.emyth.app.data.ai.tools.LocalToolOption
+import dev.emyth.app.data.ai.tools.local.hasLocalFilesAccess
+import dev.emyth.app.data.ai.tools.local.openLocalFilesAccessSettings
 import dev.emyth.app.data.datastore.SettingsStore
 import dev.emyth.app.data.model.Assistant
 import dev.emyth.app.ui.components.ai.ModelSelector
@@ -116,6 +122,21 @@ private fun AssistantLocalToolContent(
     val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var showReferenceSheet by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var hasStorageAccess by remember { mutableStateOf(hasLocalFilesAccess(context)) }
+    val legacyStorageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { hasStorageAccess = hasLocalFilesAccess(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasStorageAccess = hasLocalFilesAccess(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     fun toggleLocalTool(option: LocalToolOption, enabled: Boolean) {
         val newLocalTools = if (enabled) {
             assistant.localTools + option
@@ -337,6 +358,50 @@ private fun AssistantLocalToolContent(
                                 assistant.localTools + LocalToolOption.MessageQuote
                             } else {
                                 assistant.localTools - LocalToolOption.MessageQuote
+                            }
+                            onUpdate(assistant.copy(localTools = newLocalTools))
+                        }
+                    )
+                }
+            )
+            item(
+                headlineContent = { Text("本地文件访问") },
+                supportingContent = {
+                    Column {
+                        Text("让 AI 读写手机里的真实文件（/storage/emulated/0 下的下载、相册、文档、rikanox 等），不走沙箱")
+                        if (!hasStorageAccess) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "尚未授予「所有文件访问权限」，工具调用会直接返回权限错误",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                                openLocalFilesAccessSettings(context)
+                            } else {
+                                legacyStorageLauncher.launch(
+                                    arrayOf(
+                                        android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                                        android.Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                                    )
+                                )
+                            }
+                        }) {
+                            Text(if (hasStorageAccess) "存储权限已授予（可重进系统页查看）" else "去授权")
+                        }
+                    }
+                },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.localTools.contains(LocalToolOption.LocalFiles),
+                        onCheckedChange = {
+                            val newLocalTools = if (it) {
+                                assistant.localTools + LocalToolOption.LocalFiles
+                            } else {
+                                assistant.localTools - LocalToolOption.LocalFiles
                             }
                             onUpdate(assistant.copy(localTools = newLocalTools))
                         }

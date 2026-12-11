@@ -211,6 +211,15 @@ sealed class LocalToolOption {
     @Serializable
     @SerialName("message_quote")
     data object MessageQuote : LocalToolOption()
+
+    /**
+     * 本地文件访问. 开启后注册 list_local_files / read_local_file / write_local_file 工具,
+     * AI 可读写手机公共存储 (/storage/emulated/0) 的真实文件, 不走沙箱.
+     * 需用户授予"所有文件访问权限" (MANAGE_EXTERNAL_STORAGE), 助手页有授权引导.
+     */
+    @Serializable
+    @SerialName("local_files")
+    data object LocalFiles : LocalToolOption()
 }
  
 class LocalTools(
@@ -1917,6 +1926,11 @@ class LocalTools(
             tools.add(dev.emyth.app.data.ai.tools.local.sshUploadTool(context, sshHostRepository))
             tools.add(dev.emyth.app.data.ai.tools.local.sshDownloadTool(context, sshHostRepository))
             tools.add(dev.emyth.app.data.ai.tools.local.forgetSshHostKeyTool(context))
+        }
+        if (options.contains(LocalToolOption.LocalFiles)) {
+            tools.add(dev.emyth.app.data.ai.tools.local.listLocalFilesTool(context))
+            tools.add(dev.emyth.app.data.ai.tools.local.readLocalFileTool(context))
+            tools.add(dev.emyth.app.data.ai.tools.local.writeLocalFileTool(context))
         }
         return tools
     }
